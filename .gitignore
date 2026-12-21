@@ -1,0 +1,9 @@
+node_modules/
+*.log
+!samples/minecraft.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+test-results/
+playwright-report/

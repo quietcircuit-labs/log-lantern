@@ -1,0 +1,152 @@
+* {box-sizing:border-box}
+:root {color-scheme:dark; --bg:#0b0e17; --line:#2b3041; --card:#141824; --muted:#a6aec3; --gold:#ffb653; --mono:Consolas, "Liberation Mono", monospace}
+body {margin:0; background:var(--bg); color:#f6f6fa; font:16px/1.5 "Segoe UI",system-ui,sans-serif; min-height:100vh;display:flex;flex-direction:column}
+[hidden],.symbols,:empty[role=alert] {display:none!important}
+main {flex:1}
+.wrap {width:min(1160px,92%);margin:auto}
+header {border-bottom:1px solid #242737;background:#0e111c}
+nav,.brand,.local,button,.row,.privacy,footer,.search,.tools label {display:flex;align-items:center}
+nav {height:76px;gap:24px}
+.brand {margin-right:auto;font-size:21px;font-weight:710;letter-spacing:-.65px;gap:10px}
+.brand img {filter:drop-shadow(0 0 10px #ff9d2526)}
+.local {color:#aeb8c9;gap:8px;font-size:14px;border-right:1px solid var(--line);padding-right:24px}
+.local svg {color:#7cd5ab}
+svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round;flex:none}
+button,select,input,textarea {font:inherit;color:inherit}
+button,select {cursor:pointer;background:#191e2c;border:1px solid #69718b;border-radius:9px;padding:10px 16px;font-size:15px}
+button {justify-content:center;gap:9px;font-weight:600;transition:background .14s,border-color .14s}
+button:hover,select:hover {background:#22293a;border-color:#596178}
+button:active {background:#303749}
+:focus-visible {outline:3px solid #ffce83;outline-offset:3px}
+.quiet {background:transparent;border:0;color:#ccd2df;padding:7px 4px;font-size:14px}
+.quiet:hover {background:transparent;color:var(--gold)}
+.primary {background:var(--gold);color:#221707;border-color:#ffbf6c;padding:11px 24px;font-weight:700;box-shadow:0 2px 12px #ffad4114}
+.primary:hover {background:#ffc675;border-color:#ffd289}
+h1,h2,h3,p,dl,dd {margin:0}
+h2 {font-size:21px;letter-spacing:-.5px}
+#welcome {text-align:center;position:relative;isolation:isolate;padding:clamp(60px,6vw,104px) 0 48px}
+#welcome::before {content:"";position:absolute;inset:0 0 auto;height:clamp(350px,32vw,540px);background:linear-gradient(90deg,transparent 16%,#0b0e17a6 23%,#0b0e17a6 77%,transparent 83%),url("assets/valley.png") center top/100% 100% no-repeat;image-rendering:pixelated;z-index:-1}
+#intro {font-size:clamp(36px,4.2vw,66px);line-height:1.13;letter-spacing:-.048em;font-weight:740;text-shadow:0 3px 20px #10111ec9}
+#intro span {color:var(--gold)}
+.subtitle {color:#e0e2ee;font-size:clamp(16px,1.26vw,20px);max-width:min(56%,760px);margin:16px auto 0;text-wrap:balance;text-shadow:0 1px 5px #070811,0 0 15px #080817}
+.import {max-width:680px;width:64%;margin:clamp(38px,3.6vw,68px) auto 0}
+#drop {border:2px dashed #926d42;border-radius:18px;background:linear-gradient(135deg,#1d1d26f7,#141723fa);box-shadow:0 15px 50px #0507133b;display:flex;flex-direction:column;align-items:center;padding:35px 12px 37px;cursor:pointer}
+#drop:hover,#drop.drag {border-color:var(--gold);background:#23212a}
+.upload {width:58px;height:50px;stroke:none;filter:drop-shadow(0 3px 14px #ffa63a23)}
+#drop h2 {margin:15px 0 3px;font-size:23px;letter-spacing:-.6px}
+#drop p {color:var(--muted);font-size:15px}
+#drop p span {padding:0 5px}
+#browse {margin-top:24px;min-width:164px}
+.or {display:flex;align-items:center;gap:15px;margin:18px 0;color:#929bb2;font-size:14px}
+.or:before,.or:after {content:"";flex:1;height:1px;background:#262b3b}
+.actions {display:flex;gap:16px}
+.actions button {flex:1;padding:14px 5px;background:#151a27}
+.actions button:hover {background:#202636}
+.actions svg {color:var(--gold);width:19px;height:19px}
+.privacy {justify-content:center;gap:8px;color:var(--muted);font-size:14px;margin:27px 0 0}
+.privacy svg {width:16px}
+footer {justify-content:space-between;border-top:1px solid #202537;color:#929bb1;font-size:13px;padding:21px 0 25px}
+.version {font:12px var(--mono);margin-left:5px}
+dialog {color:inherit;width:min(560px,94vw);background:var(--card);padding:26px;border-radius:16px;border:1px solid #3a4157;max-height:88vh}
+dialog::backdrop {background:#03050dc9}
+dialog .row {margin-bottom:18px}
+.dismiss {padding:7px}
+.dismiss svg {width:23px;height:23px}
+dialog p,dialog label,.note,#matches {color:#b7bfd2;font-size:15px;margin:9px 0}
+dialog h3 {margin:18px 0 6px;font-size:17px;color:var(--gold)}
+textarea,input {border:1px solid #727c93;background:#0c101c;padding:12px;border-radius:8px;width:100%;font-size:16px}
+textarea {margin:12px 0;font:14px/1.5 var(--mono);resize:vertical}
+[role=alert] {color:#ffa9ac;margin:12px auto}
+#error {text-align:center;max-width:90%;margin:-18px auto 28px}
+#busy {padding:15vh 0;text-align:center}
+#busy button,progress,#more {display:block;margin:20px auto}
+progress {accent-color:var(--gold)}
+#viewer {padding:36px 0 60px}
+.row {justify-content:space-between;gap:12px}
+#filename {font-size:26px;overflow-wrap:anywhere;line-height:1.25}
+#clear {flex:none}
+dl {display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0 12px}
+dl div,.group,.copyBlock {background:var(--card);border:1px solid var(--line);border-radius:10px}
+dl div {padding:16px 20px}
+dt {font-size:14px;color:#bec6d7}
+dd {font-size:28px;font-weight:650}
+.l0 {color:#ff9c9f}
+.l1 {color:#ffca76}
+.l2 {color:#89caff}
+.l3 {color:#c6acff}
+.l4 {color:#bfc5d3}
+.note {font-size:14px}
+.tools {margin:28px 0 16px}
+.tools label {gap:12px;font-size:14px;color:#c6ccdc}
+.search {position:relative;flex:1}
+.search svg {position:absolute;left:14px}
+input {padding-left:42px}
+.filters,#levels {display:flex;gap:7px;flex-wrap:wrap}
+#levels button,.filters .quiet {font-size:14px;padding:6px 11px}
+[aria-pressed=true] {background:#33281d;border-color:#a47843;color:var(--gold)}
+.results {margin:32px 0 12px}
+.group {display:grid;grid-template-columns:115px minmax(0,1fr) auto 12px;gap:14px;text-align:left;width:100%;padding:16px;margin-bottom:8px}
+.group code {font:14px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.group strong {color:var(--gold);font:600 15px var(--mono)}
+.group::after {content:"›";font-size:20px;color:#bac1d1}
+#details {width:min(950px,94vw)}
+#range {white-space:pre-wrap}
+.copyBlock {padding:12px 16px;background:#211e1c;border-color:#584331;margin:16px 0}
+.copyBlock p {margin:0 0 10px;color:#ffe1b4}
+#copyStatus:not(:empty) {margin:12px 0 0}
+#context section {margin-top:18px}
+#context h3 {font-size:14px}
+.line {display:grid;align-items:start;grid-template-columns:24px 5.5em minmax(0,1fr);background:#0d101a;font:14px/1.6 var(--mono);padding:5px}
+.line > span {user-select:none;text-align:right;padding-right:15px;color:#9aa4ba}
+.line code {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.line input {width:18px;height:18px;margin:2px;padding:0;accent-color:var(--gold);cursor:pointer}
+.line:focus-within {box-shadow:inset 0 0 0 1px var(--gold)}
+.line code {min-width:0;unicode-bidi:plaintext}
+.pages,.exportActions {display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pages {margin:10px 0}
+.pages button {font:14px system-ui;padding:6px}
+button:disabled {background:#181b26;color:#aeb4c7;cursor:default;border-color:#454a5a}
+#backToActions {margin:20px auto 0}
+#matches {text-align:right}
+#levels [aria-pressed=true] {border-color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
+input::placeholder,textarea::placeholder {color:var(--muted);opacity:1}
+.hit {background:#493626;color:#ffe2ae}
+@media(max-width:900px){
+  .import {width:70%}
+  #welcome::before {height:320px}
+  .subtitle {max-width:58%}
+  dl {grid-template-columns:repeat(2,1fr)}
+  .group {grid-template-columns:1fr auto 12px;gap:6px}
+  .group code {grid-row:2;grid-column:1/-1}
+}
+@media(max-width:650px){
+  nav {height:62px}
+  .brand {font-size:18px;gap:5px}
+  .brand img {width:26px}
+  .local {display:none}
+  #welcome {padding:35px 0}
+  #welcome::before {height:280px;background-image:linear-gradient(90deg,transparent 15%,#0b0e17ab 25%),url("assets/valley.png");background-size:100% 100%,160% 100%;background-position:center,6% 0}
+  #intro {max-width:340px;margin:auto;width:94%;font-size:36px;text-wrap:balance}
+  .subtitle {max-width:73%;margin:14px 5% 0 auto;font-size:15px;min-height:50px}
+  .import {width:92%;margin-top:38px}
+  #drop {padding:24px 5px}
+  #drop h2 {font-size:20px}
+  .actions {gap:8px}
+  .actions button {font-size:14px;gap:6px}
+  .privacy {font-size:13px}
+  footer {font-size:11px}
+  dialog {padding:16px}
+  .tools {flex-direction:column;align-items:stretch}
+  .tools select {flex:1}
+  #filename {font-size:21px}
+  dl {gap:8px}
+  dl div {padding:10px}
+  #clear {padding:8px}
+  .line {font-size:12px;grid-template-columns:22px 5em minmax(0,1fr)}
+  .line > span {padding-right:5px}
+  .results {flex-wrap:wrap;gap:0}
+  #matches {text-align:left}
+  dd {font-size:clamp(20px,6vw,28px)}
+  footer {gap:12px;flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){button {transition:none}}

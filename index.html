@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Log Lantern · Local log viewer</title>
+  <link rel="icon" href="assets/lantern.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="js/log.js" defer></script>
+  <script src="js/sample.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 18l3-7h17l-3 8H4Z"/></symbol>
+    <symbol id="paste" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 12h6M9 16h4"/></symbol>
+    <symbol id="sample" viewBox="0 0 24 24"><path d="M6 2h8l5 5v14H5V2h1M13 2v6h6M9 12h6M9 16h4"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="magnify" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z M8.5 12l2.5 2.5 5-5"/></symbol>
+  </svg>
+  <header><nav class="wrap" aria-label="Application">
+    <div class="brand"><img src="assets/lantern.svg" width="32" height="38" alt="">Log Lantern</div>
+    <span class="local"><svg aria-hidden="true"><use href="#shield"/></svg>Local only</span>
+    <button id="help" class="quiet"><svg aria-hidden="true"><use href="#book"/></svg>Quick guide</button>
+  </nav></header>
+  <main>
+    <section id="welcome" aria-labelledby="intro">
+      <h1 id="intro">Make sense of your <span>logs.</span></h1>
+      <p class="subtitle">Group repeated messages, spot errors, and see what happened around them.</p>
+      <div class="import">
+        <div id="drop">
+          <svg class="upload" viewBox="0 0 48 40" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#cc792a" d="M3 6h3V3h13v3h4v3h20v3h2v23H3z"/>
+            <path fill="#ffca69" d="M3 6h3V3h13v3h4v3h20v3H21V9h-4V6H6v12H3z"/>
+            <path fill="#fff1c1" d="M11 12h27v14H11z"/>
+            <path fill="#ffa940" d="M1 16h46v9h-2v10h-2v3H5v-3H3V25H1z"/>
+            <path fill="#ffcf74" d="M1 16h46v3H1z"/>
+            <path fill="#6b381e" d="M22 20h4v3h3v3h3v3h-5v5h-6v-5h-5v-3h3v-3h3z"/>
+          </svg>
+          <h2>Drop your log file here</h2>
+          <p id="fileHint">.log or .txt <span>·</span> Up to 10 MB</p>
+          <input aria-label="Choose a log file" type="file" id="file" accept=".log,.txt" hidden>
+          <button class="primary" id="browse" aria-describedby="fileHint"><svg aria-hidden="true"><use href="#folder"/></svg>Browse files</button>
+        </div>
+        <div class="or">or</div>
+        <div class="actions">
+          <button id="openPaste"><svg aria-hidden="true"><use href="#paste"/></svg>Paste text</button>
+          <button id="sampleBtn"><svg aria-hidden="true"><use href="#sample"/></svg>Load sample log</button>
+        </div>
+        <p class="privacy"><svg aria-hidden="true"><use href="#lock"/></svg> Your logs stay on this device. Nothing is uploaded.</p>
+      </div>
+    </section>
+    <section id="busy" hidden><p role="status">Reading and grouping lines…</p><progress aria-label="Opening log"></progress><button id="cancel">Cancel</button></section>
+    <div id="error" role="alert"></div>
+    <section class="wrap" id="viewer" hidden aria-label="Log viewer">
+      <div class="row"><h1 id="filename" tabindex="-1"></h1><button id="clear"><svg aria-hidden="true"><use href="#close"/></svg>Clear log</button></div>
+      <dl id="overview"></dl>
+      <p class="note">Counts use recognizable level markers and may miss issues. Different IDs or wording create separate groups.</p>
+      <div class="row tools">
+        <label class="search"><svg aria-hidden="true"><use href="#magnify"/></svg><input id="search" type="search" placeholder="Search messages…" aria-label="Search messages" autocomplete="off" spellcheck="false"></label>
+        <label>Sort by <select id="sort"><option value="frequency">Frequency</option><option value="first">First appearance</option><option value="severity">Severity</option></select></label>
+      </div>
+      <div class="row filters"><div id="levels" role="group" aria-label="Filter by severity"></div><button class="quiet" id="reset">Reset filters</button></div>
+      <div class="row results"><h2>Message groups</h2><span id="matches" role="status" aria-atomic="true"></span></div>
+      <div id="groups"></div>
+      <button id="more" hidden>Show more</button>
+    </section>
+  </main>
+  <footer class="wrap"><span>Log Lantern <span class="version">v1.1.0-rc.1</span></span><span>Open source · MIT License</span></footer>
+  <dialog id="pasteBox" aria-labelledby="pasteTitle">
+    <div class="row"><h2 id="pasteTitle">Paste log text</h2><button class="quiet dismiss" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <label for="text">Paste up to 10 MB of plain text. It stays on this device.</label>
+    <textarea id="text" rows="10" autofocus autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Paste your log here…"></textarea>
+    <p id="pasteError" role="alert"></p><button id="analyze" class="primary">Open log</button>
+  </dialog>
+  <dialog aria-describedby="occurrences range" id="details" aria-labelledby="detailTitle">
+    <div class="row"><h2 id="detailTitle">Message details</h2><button autofocus class="quiet dismiss" aria-label="Close details"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <p id="occurrences"></p><p id="range"></p>
+    <div class="copyBlock">
+      <p id="privacyHint">Before copying or downloading, check for passwords, tokens, email addresses and other private details. Nothing is redacted.</p>
+      <p id="exportHint">Check lines below to save them in file order. Duplicate line numbers are included once.</p>
+      <div class="exportActions">
+        <button id="copy" aria-describedby="privacyHint">Copy first line</button>
+        <button id="download" aria-describedby="privacyHint exportHint" disabled>Download selected (0)</button>
+      </div>
+      <p role="status" id="copyStatus"></p>
+    </div>
+    <div id="context"></div>
+    <button id="backToActions">Back to copy and download</button>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="row"><h2 id="guideTitle">Quick guide</h2><button autofocus class="quiet dismiss" aria-label="Close guide"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <h3>What is a log?</h3><p>It's a record of events from an app or server. Each line can give you a clue about what happened. Try the sample log to explore.</p>
+    <h3>Read the level</h3>
+    <p><b>ERROR</b> usually means something failed. <b>WARN</b> flags a possible problem. <b>INFO</b> records routine events. <b>DEBUG</b> gives extra detail for troubleshooting. Unrecognized lines can still be useful.</p>
+    <h3>Follow a repeated message</h3>
+    <p>A high count may mean the same step keeps failing. Open a group to see the highlighted lines and the lines just before and after them. Look for what changed before the first failure. A message may describe a symptom without revealing its cause.</p>
+    <p>Log Lantern skips recognized leading timestamps when grouping. Different IDs and wording stay separate. Stack traces are split into lines.</p>
+    <p>Use <b>Errors &amp; warnings</b> to show both together. The matching line count includes repeated messages. In a group, check individual lines and choose <b>Download selected</b> to save a text file.</p>
+    <h3>Keep private details private</h3>
+    <p>Logs stay in this tab unless you copy or download them. Clear the log when you're done. Remove passwords, tokens, email addresses and other private information before sharing. They can expose accounts or identify people.</p>
+  </dialog>
+</body>
+</html>
