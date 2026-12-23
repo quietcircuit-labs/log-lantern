@@ -572,3 +572,63 @@ test("dates without a year, named zones, 12-hour clocks and epoch times", async 
   assert.match(await range('{"ts":1797934530.1234567,"msg":"x"}', '{"ts":1797934530.1234566,"msg":"x"}'), /Cannot compare/);
   assert.equal(timestamp('{"time":1797934530123,"msg":"x"}').time, timestamp("2026-12-22T11:15:30.123+01:00").time);
 });
+
+test("nine-digit ISO fractions alone do not trigger recursive timestamp stripping", async () => {
+  const data = await parse(
+    "2026-12-22T10:15:30.123456789Z 2026-12-24 18:00:00 is the deadline\n" +
+    "2026-12-22T10:15:31.123456789Z 2026-12-25 18:00:00 is the deadline"
+  );
+  assert.equal(data.groups[0].message, "2026-12-24 18:00:00 is the deadline");
+  assert.equal((await filter(data, "2026-12-24", -1, "first")).items.length, 1);
+});
+
+test("PostgreSQL timestamps without fractions keep named zones and levels", async () => {
+  const line = "2026-01-01 10:15:30 EST [12] ERROR:  x";
+  const data = await parse(line);
+  assert.equal(timestamp(line).kind, "EST");
+  assert.equal(data.groups[0].message, "[12] ERROR:  x");
+  assert.equal(data.groups[0].level, 0);
+});
+
+test("Unreal frame numbers remain recognized after 999", async () => {
+  const data = await parse(
+    "[2026.12.22-10.15.30:123][999]LogNet: Warning: Slow\n" +
+    "[2026.12.22-10.15.31:456][1000]LogNet: Warning: Slow"
+  );
+  assert.equal(data.groups.length, 1);
+  assert.equal(data.groups[0].count, 2);
+  assert.equal(data.groups[0].level, 1);
+});
+
+test("epoch fields with more than nine fractional digits stay in the message", async () => {
+  const line = "time=1797934530.1234567890 level=ERROR msg=x";
+  const data = await parse(line);
+  assert.equal(data.groups[0].message, line);
+  assert.equal(data.groups[0].level, 0);
+});
+
+test("duplicate top-level JSON time and level keys are not trusted", async () => {
+  const duplicateLevel = await parse('{"level":"INFO","level":"ERROR","msg":"x"}');
+  assert.equal(duplicateLevel.groups[0].level, 4);
+
+  const duplicateTime = await parse(
+    '{"time":"2026-12-22T10:15:30Z","time":"2026-12-22T10:15:31Z","level":"ERROR","msg":"x"}'
+  );
+  assert.equal(duplicateTime.groups[0].message,
+    '{"time":"2026-12-22T10:15:30Z","time":"2026-12-22T10:15:31Z","level":"ERROR","msg":"x"}');
+  assert.equal(duplicateTime.groups[0].level, 0);
+
+  const nested = await parse('{"req":{"level":"INFO","level":"ERROR"},"level":"ERROR","msg":"x"}');
+  assert.equal(nested.groups[0].level, 0);
+});
+
+test("colon-form ANSI SGR colors are ignored", async () => {
+  const data = await parse("\x1b[38:5:196mERROR\x1b[0m Boom");
+  assert.equal(data.groups[0].level, 0);
+  assert.equal(data.groups[0].message, "ERROR Boom");
+});
+
+test("refresh guards a missing log before filtering", () => {
+  const source = fs.readFileSync("js/app.js", "utf8");
+  assert.match(source, /async function refresh\(\) \{\s*if \(!log\) return;/);
+});
