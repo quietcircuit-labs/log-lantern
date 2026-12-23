@@ -35,16 +35,18 @@
       <p class="subtitle">Group repeated messages, spot errors, and see what happened around them.</p>
       <div class="import">
         <div id="drop">
-          <svg class="upload" viewBox="0 0 48 40" aria-hidden="true" shape-rendering="crispEdges">
-            <path fill="#cc792a" d="M3 6h3V3h13v3h4v3h20v3h2v23H3z"/>
-            <path fill="#ffca69" d="M3 6h3V3h13v3h4v3h20v3H21V9h-4V6H6v12H3z"/>
-            <path fill="#fff1c1" d="M11 12h27v14H11z"/>
-            <path fill="#ffa940" d="M1 16h46v9h-2v10h-2v3H5v-3H3V25H1z"/>
-            <path fill="#ffcf74" d="M1 16h46v3H1z"/>
-            <path fill="#6b381e" d="M22 20h4v3h3v3h3v3h-5v5h-6v-5h-5v-3h3v-3h3z"/>
-          </svg>
-          <h2>Drop your log file here</h2>
-          <p id="fileHint">.log or .txt <span>·</span> Up to 10 MB</p>
+          <label for="file" class="dropZone">
+            <svg class="upload" viewBox="0 0 48 40" aria-hidden="true" shape-rendering="crispEdges">
+              <path fill="#cc792a" d="M3 6h3V3h13v3h4v3h20v3h2v23H3z"/>
+              <path fill="#ffca69" d="M3 6h3V3h13v3h4v3h20v3H21V9h-4V6H6v12H3z"/>
+              <path fill="#fff1c1" d="M11 12h27v14H11z"/>
+              <path fill="#ffa940" d="M1 16h46v9h-2v10h-2v3H5v-3H3V25H1z"/>
+              <path fill="#ffcf74" d="M1 16h46v3H1z"/>
+              <path fill="#6b381e" d="M22 20h4v3h3v3h3v3h-5v5h-6v-5h-5v-3h3v-3h3z"/>
+            </svg>
+            <h2>Drop your log file here</h2>
+            <p id="fileHint">.log or .txt <span>·</span> Up to 10 MB</p>
+          </label>
           <input aria-label="Choose a log file" type="file" id="file" accept=".log,.txt,.out,.err,.json,.jsonl,.ndjson" hidden>
           <button class="primary" id="browse" aria-describedby="fileHint"><svg aria-hidden="true"><use href="#folder"/></svg>Browse files</button>
         </div>

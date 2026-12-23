@@ -1,5 +1,8 @@
 "use strict";
 
+// The page hides its "files are missing" note only when every script has run.
+document.documentElement.classList.add("app");
+
 const $ = id => document.getElementById(id);
 const {levels, parse, filter, validateSize, timeRange} = LogLantern;
 const number = n => n.toLocaleString();
@@ -122,9 +125,7 @@ function readFile(file) {
     }
   });
 }
-$("drop").onclick = event => {
-  if (event.target !== $("file")) $("file").click();
-};
+$("browse").onclick = () => $("file").click();
 $("file").onchange = event => {
   const file = event.target.files[0];
   event.target.value = "";

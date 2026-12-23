@@ -20,8 +20,9 @@ const LogLantern = (() => {
     "DEBUG TRACE DBG TRC VRB VERBOSE VERYVERBOSE CONFIG FINE FINER FINEST DBUG TRCE DEBU DEBG TRAC VERB SILLY SILL D V"
   ].forEach((words, level) => { for (const word of words.split(" ")) levelOf[word] = level; });
 
-  // Up to six key=value fields in front of the one that is looked for.
-  const PAIRS = "(?:[\\w.]{1,40}=(?:\"[^\"]{0,200}\"|[^\\s\"]{0,200}) ){0,6}";
+  // Up to twelve key=value fields in front of the one that is looked for. Quoted values may
+  // escape a quote or backslash, as Go's slog does.
+  const PAIRS = "(?:[\\w.]{1,40}=(?:\"(?:\\\\[\"\\\\]|[^\"\\\\]){0,200}\"|[^\\s\"]{0,200}) ){0,12}";
 
   // Levels at the start of a line. Here the punctuation is evidence enough in any letter case.
   const END = "(?=[\\s:|]|$)";
@@ -101,8 +102,8 @@ const LogLantern = (() => {
   const SLASHED = atStart("(?:(?<keep>L) )?(?<label>(?<month>\\d\\d)/(?<day>\\d\\d)/(?<year>\\d{4})(?: -)? " + CLOCK + "):(?!\\S)");
   // Java's own logger: Dec 22, 2026  9:05:03 AM
   const JAVA = atStart("(?<label>" + MONTH + " (?<day>\\d\\d), (?<year>\\d{4}) (?<hour>[ \\d]?\\d):(?<min>\\d\\d):(?<sec>\\d\\d) (?<half>[AP])M)(?!\\S)");
-  // syslog and journalctl: Dec  5 10:15:30
-  const SYSLOG = atStart("(?<label>" + MONTH + " (?<day>[ \\d]\\d) " + CLOCK + ")(?!\\S)");
+  // syslog and journalctl: Dec  5 10:15:30, and unpadded Dec 5 10:15:30
+  const SYSLOG = atStart("(?<label>" + MONTH + " (?<day> ?\\d{1,2}) " + CLOCK + ")(?!\\S)");
   // Kubernetes: E1222 10:15:30.123456    1234 file.go:12]
   const KLOG = atStart("(?<keep>[IWEF])(?<label>(?<month>\\d\\d)(?<day>\\d\\d) " + CLOCK + ")(?= +\\d{1,10} [^\\s:\\]]{1,120}:\\d{1,10}\\] )");
   // Android: 12-22 10:15:30.123  1234  5678 E MyTag: x
@@ -245,10 +246,16 @@ const LogLantern = (() => {
   // The time of a line: its text, how much of the line to skip, what to keep from the skipped part,
   // and the values to compare.
   function timestamp(line, named = true) {
-    const t = leadingTime(line), name = named && !t && NAME.exec(line);
-    if (!name) return t;
-    const own = leadingTime(line.slice(name[0].length));
-    return own && {...own, length: name[0].length + own.length, keep: name[0] + own.keep};
+    const t = leadingTime(line);
+    if (t) return t;
+    // A container name or a system header can stand before the program's own time, as in
+    // "web-1  | stdout F 12:00:00 ERR x" or "myhost app[12]: 10:15:30 ERR x".
+    for (const prefix of [named && NAME, HEADER]) {
+      if (!prefix) continue;
+      const m = prefix.exec(line), own = m && leadingTime(line.slice(m[0].length));
+      if (own) return {...own, length: m[0].length + own.length, keep: m[0] + own.keep};
+    }
+    return null;
   }
 
   const without = (line, stamp) => stamp.keep + line.slice(stamp.length).trimStart();
@@ -328,16 +335,19 @@ const LogLantern = (() => {
       start = end < 0 ? text.length : newline ? newline.lastIndex : end+1;
       const plain = colored ? raw.replace(COLOR, "") : raw, line = plain.trimStart();
       if (line) {
-        const stamp = timestamp(line, named), message = stamp ? untimed(line, stamp) : plain;
-        let group = byMessage.get(message);
+        // A byte order mark is part of the file, not of the first line.
+        const stamp = timestamp(line, named), message = stamp ? untimed(line, stamp) : plain.replace(/^\uFEFF/, "");
+        // The level can depend on the timestamp, so a group is the message and its level together.
+        const level = classify(message, stamp), key = message + "\u0000" + level;
+        let group = byMessage.get(key);
         if (!group) {
-          group = {message, first: index, last: index, count: 0, level: classify(message, stamp)};
+          group = {message, first: index, last: index, count: 0, level};
           if (stamp) {
             group.kind = stamp.kind;
             group.lastTime = stamp.time;
             group.lastNano = stamp.nano;
           }
-          byMessage.set(message, group);
+          byMessage.set(key, group);
           groups.push(group);
         } else {
           hasRepeats = true;

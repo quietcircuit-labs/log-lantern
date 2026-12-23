@@ -488,6 +488,67 @@ test("impossible dates in these layouts stay in the text", () => {
   }
 });
 
+test("the level of each occurrence counts for its own line, not the group's first line", async () => {
+  const first = await parse("ERR x\n10:00:00 ERR x");
+  assert.deepEqual(first.groups.map(g => [g.message, g.level, g.count]), [["ERR x", 4, 1], ["ERR x", 0, 1]]);
+  const second = await parse("10:00:00 ERR x\nERR x");
+  assert.deepEqual(second.groups.map(g => [g.message, g.level, g.count]), [["ERR x", 0, 1], ["ERR x", 4, 1]]);
+  const steady = await parse("2026-01-01T10:00:00Z WARN retry\nWARN retry\n2026-01-01T11:00:00Z WARN retry");
+  assert.equal(steady.groups.length, 1); // A level that cannot change keeps one group.
+});
+
+test("a header before the time is stripped and the level read", async () => {
+  for (const [line, level, message] of [
+    ["stdout F 12:00:00 ERR x", 0, "stdout F ERR x"],
+    ["web-1  | stdout F 12:00:00 ERR x", 0, "web-1  | stdout F ERR x"],
+    ["myhost app[12]: 10:15:30 ERR x", 0, "myhost app[12]: ERR x"],
+    ["stdout F 2026-12-22 10:15:30,123 WARNING x", 1, "stdout F WARNING x"],
+  ]) {
+    const data = await parse(line + "\n" + line);
+    assert.equal(data.groups.length, 1, line);
+    assert.equal(data.groups[0].level, level, line);
+    assert.equal(data.groups[0].message, message, line);
+  }
+  for (const line of ["stdout FATAL", "std F ERROR x", "please see app [1]: ERROR x", "the main ERROR x"]) {
+    assert.equal((await parse(line)).groups[0].level, 4, line);
+  }
+});
+
+test("quoted logfmt values with escaped quotes still expose level and time", async () => {
+  const line = 'msg="say \\"hi\\"" level=ERROR time=2026-01-01T00:00:00Z';
+  const data = await parse(line + "\n" + line.replace("00:00:00", "00:00:01"));
+  assert.equal(data.groups.length, 1);
+  assert.equal(data.groups[0].level, 0);
+  assert.equal(data.groups[0].message, 'msg="say \\"hi\\"" level=ERROR ');
+});
+
+test("more than six logfmt fields in front of time= or level= still parse", async () => {
+  const line = "a=1 b=2 c=3 d=4 e=5 f=6 g=7 time=2026-01-20T17:30:00Z level=error msg=x";
+  const data = await parse(line);
+  assert.equal(data.groups[0].level, 0);
+  assert.equal(data.groups[0].message, "a=1 b=2 c=3 d=4 e=5 f=6 g=7 level=error msg=x");
+  const levelFirst = await parse("a=1 b=2 c=3 d=4 e=5 f=6 g=7 level=warn msg=x");
+  assert.equal(levelFirst.groups[0].level, 1);
+});
+
+test("syslog days with one space and a single digit are recognized", async () => {
+  const data = await parse("Dec 5 10:15:30 host app[1]: ERROR x\nDec 5 10:15:31 host app[1]: ERROR x");
+  assert.equal(data.groups.length, 1);
+  assert.equal(data.groups[0].level, 0);
+  assert.equal(data.groups[0].message, "host app[1]: ERROR x");
+  assert.equal(data.groups[0].kind, "yearless");
+  assert.equal(timestamp("Dec 32 10:15:30 host app[1]: x"), null);
+});
+
+test("a leading byte order mark does not split or mark the first line", async () => {
+  const data = await parse("\uFEFFINFO x\nINFO x\nINFO x");
+  assert.equal(data.groups.length, 1);
+  assert.equal(data.groups[0].message, "INFO x");
+  assert.equal(data.groups[0].count, 3);
+  assert.equal(data.groups[0].level, 2);
+  assert.equal(data.original(0), "\uFEFFINFO x");
+});
+
 test("dates without a year, named zones, 12-hour clocks and epoch times", async () => {
   const range = async (first, last) => {
     const data = await parse(first + "\n" + last);

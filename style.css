@@ -1,8 +1,9 @@
 * {box-sizing:border-box}
 :root {color-scheme:dark; --bg:#0b0e17; --line:#2b3041; --card:#141824; --muted:#a6aec3; --gold:#ffb653; --mono:Consolas, "Liberation Mono", monospace}
 body {margin:0; background:var(--bg); color:#f6f6fa; font:16px/1.5 "Segoe UI",system-ui,sans-serif; min-height:100vh;display:flex;flex-direction:column}
-/* #setup only shows when this file did not load, as when index.html is opened from inside a ZIP. */
-[hidden],.symbols,#setup,:empty[role=alert] {display:none!important}
+/* #setup only shows when this file did not load, as when index.html is opened from inside a ZIP,
+   or when the app's own scripts could not load (the class is added by app.js). */
+[hidden],.symbols,html.app #setup,:empty[role=alert] {display:none!important}
 noscript {padding:12px;text-align:center;background:#493626;color:#ffe2ae}
 main {flex:1}
 .wrap {width:min(1160px,92%);margin:auto}
@@ -32,8 +33,9 @@ h2 {font-size:21px;letter-spacing:-.5px}
 #intro span {color:var(--gold)}
 .subtitle {color:#e0e2ee;font-size:clamp(16px,1.26vw,20px);max-width:min(56%,760px);margin:16px auto 0;text-wrap:balance;text-shadow:0 1px 5px #070811,0 0 15px #080817}
 .import {max-width:680px;width:64%;margin:clamp(38px,3.6vw,68px) auto 0}
-#drop {border:2px dashed #926d42;border-radius:18px;background:linear-gradient(135deg,#1d1d26f7,#141723fa);box-shadow:0 15px 50px #0507133b;display:flex;flex-direction:column;align-items:center;padding:35px 12px 37px;cursor:pointer}
+#drop {border:2px dashed #926d42;border-radius:18px;background:linear-gradient(135deg,#1d1d26f7,#141723fa);box-shadow:0 15px 50px #0507133b;display:flex;flex-direction:column;align-items:center;padding:35px 12px 37px}
 #drop:hover,#drop.drag {border-color:var(--gold);background:#23212a}
+.dropZone {display:flex;flex-direction:column;align-items:center;cursor:pointer}
 .upload {width:58px;height:50px;stroke:none;filter:drop-shadow(0 3px 14px #ffa63a23)}
 #drop h2 {margin:15px 0 3px;font-size:23px;letter-spacing:-.6px}
 #drop p {color:var(--muted);font-size:15px}
