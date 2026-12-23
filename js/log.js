@@ -70,6 +70,8 @@ const LogLantern = (() => {
   const NAME = /^(?:[\w.-]{1,64} {2,64}\| |\[\w{4,7} {0,3}: Unity Log\] )/;
 
   // Fields of the usual JSON loggers, one record per line.
+  const JSON_TIME_KEYS = /"(time|ts|timestamp|datetime|asctime|@t|@timestamp)"\s*:/gi;
+  const JSON_LEVEL_KEYS = /"(level|log\.level|level_?name|loglevel|severity|@l)"\s*:/gi;
   const JSON_TIME = /"(?:time|ts|timestamp|datetime|asctime|@t|@timestamp)"\s*:\s*(?:"([^"\\]{8,40})"|(\d{10}(?:\d{3})?(?:\.\d{1,9})?))(?=\s*([,}]))/gi;
   const JSON_LEVEL = new RegExp("\"(?:level|log\\.level|level_?name|loglevel|severity|@l)\"\\s*:\\s*(?:\"(" + WORD +
     "|DPANIC|INFORMATION|LOG|VERBOSE|SILLY)(?:[+-]\\d{1,3})?\"|([1-6])0)(?=\\s*[,}])", "gi");
@@ -96,7 +98,7 @@ const LogLantern = (() => {
   // Apache: [Tue Dec 22 10:15:30.123456 2026]
   const APACHE = atStart("\\[(?<label>(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) " + MONTH + " (?<day>[ \\d]\\d) " + CLOCK + " (?<year>\\d{4}))\\](?!\\S)");
   // Unreal Engine: [2026.01.20-17.30.00:123][  0]LogNet: x. The number counts frames and goes with the time.
-  const UNREAL = atStart("\\[(?<label>(?<year>\\d{4})\\.(?<month>\\d\\d)\\.(?<day>\\d\\d)-(?<hour>\\d\\d)\\.(?<min>\\d\\d)\\.(?<sec>\\d\\d):(?<fraction>\\d{3}))\\]\\[[ \\d]{2}\\d\\]");
+  const UNREAL = atStart("\\[(?<label>(?<year>\\d{4})\\.(?<month>\\d\\d)\\.(?<day>\\d\\d)-(?<hour>\\d\\d)\\.(?<min>\\d\\d)\\.(?<sec>\\d\\d):(?<fraction>\\d{3}))\\]\\[[ \\d]{2}\\d{1,4}\\]");
   // Source engine: L 01/20/2026 - 17:30:00: x, and Valheim: 01/20/2026 17:30:00: x
   const SLASHED = atStart("(?:(?<keep>L) )?(?<label>(?<month>\\d\\d)/(?<day>\\d\\d)/(?<year>\\d{4})(?: -)? " + CLOCK + "):(?!\\S)");
   // Java's own logger: Dec 22, 2026  9:05:03 AM
@@ -111,7 +113,7 @@ const LogLantern = (() => {
   const RUBY = atStart("(?<keep>[DIWEFA], \\[)(?<label>(?<year>\\d{4})-(?<month>\\d\\d)-(?<day>\\d\\d)T" + CLOCK + ") (?=#\\d{1,10}\\] )");
 
   // Color codes from a terminal.
-  const COLOR = /\x1b\[[0-9;]*[mK]/g;
+  const COLOR = /\x1b\[[0-9;:]{0,64}[mK]/g;
 
   function validateSize(bytes) {
     if (bytes > LIMIT) throw new Error("This log exceeds 10 MB. Try a smaller file or paste a shorter section.");
@@ -157,8 +159,8 @@ const LogLantern = (() => {
     let end = all.length, zone = offset;
     if (!zone && (day || day2) && text[end] === " ") {
       const rest = text.slice(end);
-      const extra = open ? day2 && PHP_ZONE : day && (fraction ? POSTGRES_ZONE : text[10] === "T" && UPTIME);
-      const named = ZONE.exec(rest) || (extra && extra.exec(rest));
+      const named = ZONE.exec(rest) || (open ? day2 && PHP_ZONE.exec(rest) :
+        day && (POSTGRES_ZONE.exec(rest) || (!fraction && text[10] === "T" && UPTIME.exec(rest))));
       if (named) { zone = named[1] || named[2]; end += named[0].length; }
     }
     const closed = open && text[end] === "]";
@@ -189,7 +191,7 @@ const LogLantern = (() => {
   // The time in a field, as written or as seconds or milliseconds since 1970. In both of those the
   // first ten digits are whole seconds.
   function valueTime(text) {
-    if (/^\d{10}(?:\d{3})?(?:\.\d+)?$/.test(text)) {
+    if (/^\d{10}(?:\d{3})?(?:\.\d{1,9})?$/.test(text)) {
       const digits = text.replace(".", ""), fraction = digits.slice(10, 19);
       text = new Date(digits.slice(0, 10) * 1000).toISOString().slice(0, 19) + (fraction && "." + fraction) + "Z";
     }
@@ -207,9 +209,10 @@ const LogLantern = (() => {
   }
 
   // The first match among a JSON record's own fields. Nested objects and text in strings do not count.
-  function jsonField(line, pattern) {
+  function jsonField(line, pattern, unique = false) {
     if (!line.trimEnd().endsWith("}")) return null;
-    let depth = 0, i = 0, quoted = false;
+    let depth = 0, i = 0, quoted = false, first = null;
+    const seen = new Set();
     pattern.lastIndex = 0;
     for (let m; (m = pattern.exec(line));) {
       for (; i < m.index; i++) {
@@ -220,12 +223,21 @@ const LogLantern = (() => {
         else if (c === "{" || c === "[") depth++;
         else if (c === "}" || c === "]") depth--;
       }
-      if (depth === 1 && !quoted) return m;
+      if (depth === 1 && !quoted) {
+        if (unique) {
+          const key = m[1].toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+        }
+        if (!first) first = m;
+        if (!unique) return first;
+      }
     }
-    return null;
+    return first;
   }
 
   function jsonTime(line) {
+    if (jsonField(line, JSON_TIME_KEYS, true) === false) return null;
     const m = jsonField(line, JSON_TIME), t = m && valueTime(m[1] || m[2]);
     if (!t || !readJson(line)) return null;
     // One comma goes with the field: the one after it, or the one before a last field.
@@ -259,10 +271,15 @@ const LogLantern = (() => {
     const rest = without(line, stamp);
     if ((stamp.kind !== "absolute" && stamp.kind !== "yearless") || stamp.keep.includes("{")) return rest;
     const header = HEADER.exec(rest), from = header ? header[0].length : 0;
-    const docker = stamp.label.length > 29 && /\.\d{9}(?:Z|[+-]\d\d:\d\d)$/.test(stamp.label);
+    const inner = rest.slice(from), own = timestamp(inner);
+    // A nested game logger can put its header after its own clock, or in the same brackets as its level.
+    const nestedMessage = own && without(inner, own);
+    const nested = own && (own.keep || THREAD.exec(nestedMessage) ||
+      /^\[(?:[^\]]{1,80}\/)?(?:ERROR|FATAL|CRITICAL|SEVERE|WARN(?:ING)?|INFO|DEBUG|TRACE)[ \t]{0,9}\](?=[:|]|\s|$)/i.test(nestedMessage));
+    const docker = stamp.label.length > 29 && /\.\d{9}(?:Z|[+-]\d\d:\d\d)$/.test(stamp.label) &&
+      (stamp.keep || header || nested);
     // A container's name does not come with a time.
     if (!docker && (!header || header[0].endsWith("| "))) return rest;
-    const inner = rest.slice(from), own = timestamp(inner);
     if (!own) return rest;
     // Docker's time can stand in front of the one from syslog, and that in front of the program's.
     return rest.slice(0, from) + (docker && own.kind === "yearless" ? untimed(inner, own) : without(inner, own));
@@ -276,6 +293,7 @@ const LogLantern = (() => {
   // A JSON line is a log record when a message stands next to its level. Numbers are those of pino
   // and bunyan. Serilog leaves the level out for Information.
   function jsonLevel(line) {
+    if (jsonField(line, JSON_LEVEL_KEYS, true) === false) return -1;
     const text = jsonField(line, JSON_TEXT), m = text && jsonField(line, JSON_LEVEL), record = text && readJson(line);
     if (!record) return -1;
     if (m) return m[1] ? levelOf[m[1].toUpperCase()] : [3, 3, 2, 1, 0, 0][m[2] - 1];

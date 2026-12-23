@@ -197,6 +197,7 @@ $("reset").onclick = () => {
 };
 
 async function refresh() {
+  if (!log) return;
   clearTimeout(debounce);
   const token = ++request;
   const active = () => token === request;
