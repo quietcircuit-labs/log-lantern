@@ -299,9 +299,16 @@ async function test() {
     const alone = await browser.newPage();
     await alone.setContent(require("node:fs").readFileSync("index.html","utf8"));
     assert(await alone.isVisible("#setup"));
+    for (const missing of ["log.js", "sample.js"]) {
+      const partial = await browser.newPage();
+      await partial.route("**/" + missing, route => route.abort());
+      await partial.goto(page.url());
+      assert(await partial.isVisible("#setup"), missing);
+      await partial.close();
+    }
     const plain = await browser.newPage({javaScriptEnabled:false});
     await plain.goto(page.url());
-    assert.deepEqual([await plain.isVisible("noscript"),await plain.isVisible("#setup")],[true,false]);
+    assert.deepEqual([await plain.isVisible("noscript"),await plain.isVisible("#setup")],[true,true]);
     console.log("PASS cancel over an open log, high contrast, missing files and disabled scripts");
 
     const resources =await page.evaluate(() => performance.getEntriesByType("resource").map(e=>e.name));

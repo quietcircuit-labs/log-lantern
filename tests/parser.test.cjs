@@ -522,6 +522,16 @@ test("quoted logfmt values with escaped quotes still expose level and time", asy
   assert.equal(data.groups[0].message, 'msg="say \\"hi\\"" level=ERROR ');
 });
 
+test("quoted logfmt values with escaped control characters expose level and time", async () => {
+  for (const escape of ["\\n", "\\t", "\\r", "\\\\"]) {
+    const line = `msg="before${escape}after" level=ERROR time=2026-01-01T00:00:00Z`;
+    const data = await parse(line + "\n" + line.replace("00:00:00", "00:00:01"));
+    assert.equal(data.groups.length, 1, escape);
+    assert.equal(data.groups[0].level, 0, escape);
+    assert.equal(data.groups[0].message, `msg="before${escape}after" level=ERROR `, escape);
+  }
+});
+
 test("more than six logfmt fields in front of time= or level= still parse", async () => {
   const line = "a=1 b=2 c=3 d=4 e=5 f=6 g=7 time=2026-01-20T17:30:00Z level=error msg=x";
   const data = await parse(line);

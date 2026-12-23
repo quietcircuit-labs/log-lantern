@@ -12,7 +12,7 @@
   <script src="js/app.js" defer></script>
 </head>
 <body>
-  <p id="setup"><strong>Some of Log Lantern’s files are missing.</strong> If you opened this page from inside a ZIP, extract the whole ZIP into a folder first. Then open index.html in that folder.</p>
+  <p id="setup"><strong>Some of Log Lantern’s files are missing, or JavaScript is off.</strong> If you opened this page from inside a ZIP, extract the whole ZIP into a folder first. Then open index.html in that folder.</p>
   <noscript>Log Lantern needs JavaScript. Turn it on for this page, then reload.</noscript>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
@@ -63,7 +63,7 @@
     <section class="wrap" id="viewer" hidden aria-label="Log viewer">
       <div class="row"><h1 id="filename" tabindex="-1"></h1><button id="clear"><svg aria-hidden="true"><use href="#close"/></svg>Clear log</button></div>
       <dl id="overview"></dl>
-      <p class="note">Counts use recognizable level markers and may miss issues. Different IDs or wording create separate groups.</p>
+      <p class="note">Counts use recognizable level markers and may miss issues. Different IDs, wording or levels create separate groups.</p>
       <div class="row tools">
         <label class="search"><svg aria-hidden="true"><use href="#magnify"/></svg><input id="search" type="search" placeholder="Search messages…" aria-label="Search messages" autocomplete="off" spellcheck="false"></label>
         <label>Sort by <select id="sort"><option value="frequency">Frequency</option><option value="first">First appearance</option><option value="severity">Severity</option></select></label>

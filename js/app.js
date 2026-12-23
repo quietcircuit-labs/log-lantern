@@ -1,8 +1,5 @@
 "use strict";
 
-// The page hides its "files are missing" note only when every script has run.
-document.documentElement.classList.add("app");
-
 const $ = id => document.getElementById(id);
 const {levels, parse, filter, validateSize, timeRange} = LogLantern;
 const number = n => n.toLocaleString();
@@ -370,3 +367,5 @@ $("details").onclose = () => {
   $("copy").onclick = $("download").onclick = null;
   $("range").textContent = $("occurrences").textContent = $("copyStatus").textContent = "";
 };
+// Hide the setup note only after initialization and all dependencies are available.
+if (typeof sampleLog !== "undefined") document.documentElement.classList.add("app");

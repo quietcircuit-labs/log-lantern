@@ -21,8 +21,8 @@ const LogLantern = (() => {
   ].forEach((words, level) => { for (const word of words.split(" ")) levelOf[word] = level; });
 
   // Up to twelve key=value fields in front of the one that is looked for. Quoted values may
-  // escape a quote or backslash, as Go's slog does.
-  const PAIRS = "(?:[\\w.]{1,40}=(?:\"(?:\\\\[\"\\\\]|[^\"\\\\]){0,200}\"|[^\\s\"]{0,200}) ){0,12}";
+  // escape any character with a backslash, as Go's slog does.
+  const PAIRS = "(?:[\\w.]{1,40}=(?:\"(?:\\\\[\\s\\S]|[^\"\\\\]){0,200}\"|[^\\s\"]{0,200}) ){0,12}";
 
   // Levels at the start of a line. Here the punctuation is evidence enough in any letter case.
   const END = "(?=[\\s:|]|$)";
