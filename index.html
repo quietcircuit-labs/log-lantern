@@ -12,6 +12,8 @@
   <script src="js/app.js" defer></script>
 </head>
 <body>
+  <p id="setup"><strong>Some of Log Lantern’s files are missing.</strong> If you opened this page from inside a ZIP, extract the whole ZIP into a folder first. Then open index.html in that folder.</p>
+  <noscript>Log Lantern needs JavaScript. Turn it on for this page, then reload.</noscript>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
@@ -23,7 +25,7 @@
     <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z M8.5 12l2.5 2.5 5-5"/></symbol>
   </svg>
   <header><nav class="wrap" aria-label="Application">
-    <div class="brand"><img src="assets/lantern.svg" width="32" height="38" alt="">Log Lantern</div>
+    <div class="brand"><img src="assets/lantern.svg" width="32" height="38" alt="" draggable="false">Log Lantern</div>
     <span class="local"><svg aria-hidden="true"><use href="#shield"/></svg>Local only</span>
     <button id="help" class="quiet"><svg aria-hidden="true"><use href="#book"/></svg>Quick guide</button>
   </nav></header>
@@ -43,7 +45,7 @@
           </svg>
           <h2>Drop your log file here</h2>
           <p id="fileHint">.log or .txt <span>·</span> Up to 10 MB</p>
-          <input aria-label="Choose a log file" type="file" id="file" accept=".log,.txt" hidden>
+          <input aria-label="Choose a log file" type="file" id="file" accept=".log,.txt,.out,.err,.json,.jsonl,.ndjson" hidden>
           <button class="primary" id="browse" aria-describedby="fileHint"><svg aria-hidden="true"><use href="#folder"/></svg>Browse files</button>
         </div>
         <div class="or">or</div>
@@ -70,7 +72,7 @@
       <button id="more" hidden>Show more</button>
     </section>
   </main>
-  <footer class="wrap"><span>Log Lantern <span class="version">v1.1.0-rc.1</span></span><span>Open source · MIT License</span></footer>
+  <footer class="wrap"><span>Log Lantern <span class="version">v1.1.0</span></span><span>Open source · MIT License</span></footer>
   <dialog id="pasteBox" aria-labelledby="pasteTitle">
     <div class="row"><h2 id="pasteTitle">Paste log text</h2><button class="quiet dismiss" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
     <label for="text">Paste up to 10 MB of plain text. It stays on this device.</label>

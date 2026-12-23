@@ -20,8 +20,8 @@ function screen(id) {
   $("error").textContent = "";
 }
 
-function reset() {
-  job++;
+// Forget the open log and everything taken from it.
+function forget() {
   request++;
   clearTimeout(debounce);
   detailId++;
@@ -30,17 +30,36 @@ function reset() {
   downloads.clear();
   log = null;
   matches = [];
-  level = -1;
+  setLevel(-1);
   $("search").value = $("text").value = $("file").value = "";
   $("sort").value = "frequency";
   for (const id of ["groups","context","filename","overview","range","occurrences","matches","copyStatus"]) {
     $(id).replaceChildren();
   }
+}
+
+function reset() {
+  job++;
+  forget();
   screen("welcome");
   $("browse").focus();
 }
 
-$("clear").onclick = $("cancel").onclick = reset;
+// Leave an import that failed or was cancelled. A log that was already open stays open.
+function goBack() {
+  if (!log) return reset();
+  job++;
+  screen("viewer");
+  $("filename").focus();
+}
+
+// Safari does not focus a clicked button, so a dialog would not know where to return when it closes.
+document.addEventListener("click", event => {
+  event.target.closest("button")?.focus({preventScroll:true});
+}, true);
+
+$("clear").onclick = reset;
+$("cancel").onclick = goBack;
 $("help").onclick = () => $("guide").showModal();
 for (const button of document.querySelectorAll(".dismiss")) {
   button.onclick = () => button.closest("dialog").close();
@@ -56,6 +75,10 @@ async function openLog(name, source) {
     if (!active()) return;
     const data = await parse(text, active);
     if (!active()) return;
+    const result = await filter(data, "", -1, "frequency", active);
+    if (!active()) return;
+    // Replace the open log only now that the new one is ready to show.
+    forget();
     log = data;
     $("filename").textContent = name;
     const values = [log.total, log.groups.length, log.counts[0], log.counts[1]];
@@ -64,13 +87,12 @@ async function openLog(name, source) {
       block.append(element("dt", label), element("dd", number(values[i]), i >= 2 ? "l" + (i-2) : ""));
       $("overview").append(block);
     });
-    await refresh();
-    if (!active()) return;
+    show(result);
     screen("viewer");
     $("filename").focus();
   } catch (error) {
     if (!active()) return;
-    reset();
+    goBack();
     $("error").textContent = error.message || "Could not open this log. Try another plain text file.";
     $("error").scrollIntoView({block:"nearest"});
   }
@@ -78,10 +100,21 @@ async function openLog(name, source) {
 
 function readFile(file) {
   openLog(file?.name, async () => {
-    if (!file || !/\.(txt|log)$/i.test(file.name)) throw new Error("Choose one .log or .txt file.");
+    if (/\.(?:gz|bz2|xz|zst|zip|7z|rar)$/i.test(file?.name)) {
+      throw new Error("This file is compressed. Extract it first, then open the .log or .txt file inside.");
+    }
+    // Tomcat writes catalina.out and Apache error_log. JSON loggers use .json, .jsonl or .ndjson.
+    // Rotated logs have something added to the end, as in server.log.1, app.log-20260120 or server.log.old.
+    if (!file || !/[-._](?:log|txt|out|err|json|jsonl|ndjson)(?:[-._](?:old|bak|\d[-._\d]*))?$/i.test(file.name)) {
+      throw new Error("Choose one .log or .txt file.");
+    }
     validateSize(file.size);
     try {
-      const text = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // Windows PowerShell 5 redirects output as UTF-16. Its byte order mark is never valid UTF-8.
+      const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" :
+        bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+      const text = new TextDecoder(encoding, {fatal:true}).decode(bytes);
       if (text.includes("\0")) throw new Error();
       return text;
     } catch {
@@ -97,22 +130,26 @@ $("file").onchange = event => {
   event.target.value = "";
   if (file) readFile(file);
 };
-for (const action of ["dragover","drop"]) {
-  window.addEventListener(action, event => {
-    if (event.dataTransfer.types.includes("Files")) event.preventDefault();
-  });
-}
-$("drop").ondragover = event => {
+// Files can land anywhere on the page, not only on the dashed box. An open dialog blocks them.
+const droppable = event => event.dataTransfer.types.includes("Files") || $("drop").contains(event.target);
+const inDialog = () => Boolean(document.querySelector("dialog[open]"));
+window.addEventListener("dragover", event => {
+  if (!droppable(event)) return;
   event.preventDefault();
-  $("drop").classList.add("drag");
-};
-$("drop").ondragleave = () => $("drop").classList.remove("drag");
-$("drop").ondrop = event => {
+  event.dataTransfer.dropEffect = inDialog() ? "none" : "copy";
+  $("drop").classList.toggle("drag", !inDialog());
+});
+window.addEventListener("dragleave", event => {
+  if (!event.relatedTarget) $("drop").classList.remove("drag");
+});
+window.addEventListener("drop", event => {
+  if (!droppable(event)) return;
   event.preventDefault();
   $("drop").classList.remove("drag");
+  if (inDialog()) return;
   const files = event.dataTransfer.files;
   readFile(files.length === 1 ? files[0] : null);
-};
+});
 $("sampleBtn").onclick = () => openLog("minecraft.log", () => sampleLog);
 $("openPaste").onclick = () => $("pasteBox").showModal();
 $("pasteBox").onclose = () => {
@@ -134,10 +171,14 @@ $("analyze").onclick = () => {
 };
 
 const filters = [-1, "issues", 0, 1, 2, 3, 4];
+function setLevel(value) {
+  level = value;
+  [...$("levels").children].forEach((btn, i) => btn.setAttribute("aria-pressed", filters[i] === value));
+}
 ["All", "Errors & warnings", ...levels].forEach((name, i) => {
   const button = element("button", name);
   button.onclick = () => {
-    level = filters[i];
+    setLevel(filters[i]);
     refresh();
   };
   $("levels").append(button);
@@ -149,7 +190,7 @@ $("search").oninput = () => {
 };
 $("sort").onchange = refresh;
 $("reset").onclick = () => {
-  level = -1;
+  setLevel(-1);
   $("search").value = "";
   refresh();
   $("search").focus();
@@ -159,12 +200,15 @@ async function refresh() {
   clearTimeout(debounce);
   const token = ++request;
   const active = () => token === request;
-  [...$("levels").children].forEach((btn, i) => btn.setAttribute("aria-pressed", filters[i] === level));
+  $("error").textContent = "";
   $("matches").textContent = "Filtering…";
   $("groups").replaceChildren();
   $("more").hidden = true;
   const result = await filter(log, $("search").value, level, $("sort").value, active);
-  if (!active()) return;
+  if (active()) show(result);
+}
+
+function show(result) {
   matches = result.items;
   matchingLines = result.lines;
   shown = 0;
@@ -174,6 +218,9 @@ async function refresh() {
   batch();
 }
 
+// Move a cut back one place when it would split a UTF-16 surrogate pair, such as an emoji.
+const cut = (text, i) => i > 0 && /[\uDC00-\uDFFF]/.test(text[i]) ? i - 1 : i;
+
 function batch() {
   const end = Math.min(shown + 50, matches.length);
   for (; shown < end; shown++) {
@@ -181,7 +228,7 @@ function batch() {
     const button = document.createElement("button");
     button.className = "group";
     button.setAttribute("aria-haspopup", "dialog");
-    const preview = group.message.length > 280 ? group.message.slice(0,280) + "…" : group.message;
+    const preview = group.message.length > 280 ? group.message.slice(0, cut(group.message, 280)) + "…" : group.message;
     button.append(element("span", levels[group.level], "l"+group.level),
       element("code", preview || "(timestamp only)"), element("strong", number(group.count) + "×"));
     button.onclick = () => showDetails(group);
@@ -215,9 +262,7 @@ function lineText(raw) {
   function render(offset) {
     start = offset;
     const end = Math.min(raw.length, start + size);
-    // Keep a UTF-16 surrogate pair together at a page boundary.
-    const safe = i => i > 0 && /[\uDC00-\uDFFF]/.test(raw[i]) ? i - 1 : i;
-    preview.textContent = raw.slice(safe(start), safe(end));
+    preview.textContent = raw.slice(cut(raw, start), cut(raw, end));
     label.textContent = "Part " + number(1 + start/size) + " of " + number(Math.ceil(raw.length/size));
     previous.disabled = start === 0;
     next.disabled = end === raw.length;
@@ -246,14 +291,14 @@ function showDetails(group) {
     link.href = url;
     link.click();
     $("copyStatus").textContent = "Download requested for " + number(lines.length) + (lines.length === 1 ? " line." : " lines.");
-    // Allow the browser to start reading the Blob before releasing it.
+    // Safari can ask for permission before it reads the Blob, so allow a minute to answer.
     setTimeout(() => {
       if (downloads.delete(url)) URL.revokeObjectURL(url);
-    }, 1000);
+    }, 60000);
   };
   const limit = Math.min(20, group.count);
-  $("occurrences").textContent = levels[group.level] + " · Showing " + limit + " of " +
-    number(group.count) + " occurrences, each with up to two lines before and after.";
+  $("occurrences").textContent = levels[group.level] + " · Showing " + (group.count === 1 ? "1 occurrence," :
+    limit + " of " + number(group.count) + " occurrences, each") + " with up to two lines before and after.";
   $("range").textContent = timeRange(log, group);
   $("copyStatus").textContent = "";
   const context = $("context");

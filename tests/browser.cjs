@@ -36,6 +36,16 @@ async function test() {
       document.documentElement.scrollWidth <= innerWidth &&
       [...document.querySelectorAll("dialog[open]")].every(d => d.scrollWidth <= d.clientWidth)));
     const file = (name, data) => page.setInputFiles("#file", {name, mimeType:"text/plain", buffer:Buffer.from(data)});
+    // Drag [name, text] files over an element, away, back and drop them. Returns the drop box highlight after each step.
+    const drop = (sel, ...files) => page.locator(sel).evaluate((el, files) => {
+      const dataTransfer = new DataTransfer();
+      for (const [name, data] of files) dataTransfer.items.add(new File([data], name));
+      return ["dragover","dragleave","dragover","drop"].map(type => {
+        el.dispatchEvent(new DragEvent(type, {dataTransfer, bubbles:true, cancelable:true}));
+        return document.querySelector("#drop").classList.contains("drag");
+      });
+    }, files);
+    const opened = name => page.locator("#filename").getByText(name, {exact:true}).waitFor();
     const clear = async () => {
       await page.click("#clear");
       await focused("#browse");
@@ -137,6 +147,7 @@ async function test() {
     await page.locator(".group").first().click();
     const part = page.locator(".hit code > span:first-child");
     const first = await part.textContent();
+    assert.equal(first,"x".repeat(9999)); // The moon would not fit whole.
     await page.getByText("Next part").press("Enter");
     const second = await part.textContent();
     await key("Enter");
@@ -147,7 +158,14 @@ async function test() {
     await page.locator(".hit input").check();
     await page.focus("#download");
     assert.equal(await getDownload(),long + "\n");
+    // Safari can ask before it saves, so the link has to outlive the click.
+    await page.waitForTimeout(1200);
+    assert.equal(await page.evaluate(() => downloads.size),1);
     await key("Escape"); await clear();
+    // Safari does not focus a clicked button by itself, and a closing dialog has to return to one.
+    for (const button of ["#help","#openPaste"]) {
+      await page.click(button); await key("Escape"); await focused(button);
+    }
     console.log("PASS matching lines, accessible names, selection, download content, clear, long Unicode lines");
     console.log("PASS keyboard, guide, sample, filters, context, manual copy, paste and clear");
 
@@ -173,15 +191,13 @@ async function test() {
     await file("blank.log"," \n\t"); await visible("#error"); assert.match(await text("#error"),/empty/);
     await file("bad.csv","abc"); assert.match(await text("#error"),/choose/i);
     await file("binary.txt","\0test"); await page.getByText(/Could not read/).waitFor();
-    await file("invalid.log",Buffer.from([0xff,0xff]));
-    await page.getByText(/Could not read/).waitFor();
+    for (const bytes of [[0xff,0xff],[0xff,0xfe,0x41],[0xff,0xfe,0,0]]) {
+      await file("invalid.log",Buffer.from(bytes));
+      await page.getByText(/Could not read/).waitFor();
+    }
     await file("big.log",Buffer.alloc(10485761,65)); assert.match(await text("#error"),/10 MB/);
     const html = '<img src="https://example.invalid/x"><script>throw Error()</script>';
-    await page.locator("#drop").evaluate((el, raw) => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File([raw + "\nordinary\nordinary"], "raw.txt"));
-      el.dispatchEvent(new DragEvent("drop", {dataTransfer, bubbles:true, cancelable:true}));
-    },html);
+    await drop("#drop",["raw.txt",html + "\nordinary\nordinary"]);
     await visible(".group");
     await page.locator(".group").last().click();
     assert.equal(await text(".hit code"),html);
@@ -197,6 +213,50 @@ async function test() {
     await page.locator("#more").press("Enter"); await focused(".group:nth-child(51)"); assert.equal(await page.locator(".group").count(),100);
     await clear();
     console.log("PASS invalid files, simulated drop, literal HTML, responsive width and pagination");
+
+    // A file can land anywhere. One that fails to open leaves the open log and its filters alone.
+    assert.deepEqual(await drop("header",["one.log","ERROR one\nERROR one\nWARN two"]),[true,false,true,false]);
+    await opened("one.log");
+    await page.fill("#search","one");
+    await page.getByText("2 matching lines · 1 of 1 group").waitFor();
+    await page.locator("#levels button").nth(2).click();
+    for (const [message, ...files] of [
+      [/Choose one/,["photo.png","x"]], [/Choose one/,["a.log","x"],["b.log","x"]], [/Extract it first/,["latest.log.gz","x"]],
+      [/empty/,["empty.log",""]], [/Could not read/,["binary.log","\0"]]
+    ]) {
+      await drop("#viewer",...files);
+      await page.locator("#error").getByText(message).waitFor();
+      await focused("#filename");
+      assert.deepEqual([await text("#filename"),await page.inputValue("#search"),await text("#levels [aria-pressed=true]"),
+        await page.locator(".group").count()],["one.log","one","Error",1]);
+    }
+    await page.selectOption("#sort","first");
+    assert.equal(await text("#error"),"");
+    await drop("#viewer",["two.log","WARN two"]);
+    await opened("two.log");
+    assert.deepEqual(await page.locator("dd").allTextContents(),["1","1","0","1"]);
+    assert.deepEqual([await page.inputValue("#search"),await text("#levels [aria-pressed=true]"),await page.inputValue("#sort"),
+      await page.locator(".group").count()],["","All","frequency",1]);
+    await page.click(".group");
+    assert.match(await text("#occurrences"),/Showing 1 occurrence, with/);
+    const jobs = await page.evaluate(() => job);
+    assert.deepEqual(await drop("#details",["three.log","INFO x"]),[false,false,false,false]);
+    assert.equal(await page.evaluate(() => job),jobs); // An open dialog blocks drops.
+    await key("Escape"); await focused(".group");
+
+    const utf16 = Buffer.from("\ufeffERROR δ","utf16le");
+    for (const [name, data] of [["server.log.1","ERROR δ"],["app.log-20260120","ERROR δ"],["server.log.old","ERROR δ"],["catalina.out","ERROR δ"],
+      ["error_log","ERROR δ"],["app.jsonl","ERROR δ"],["le.log",utf16],
+      ["be.log",Buffer.from(utf16).swap16()]]) {
+      await file(name,data); await opened(name);
+      assert.equal(await text(".group code"),"ERROR δ");
+    }
+    await file("emoji.log","INFO " + "x".repeat(274) + "🌙 tail"); await opened("emoji.log");
+    assert.equal(await text(".group code"),"INFO " + "x".repeat(274) + "…");
+    await clear();
+    await page.locator(".brand img").dragTo(page.locator("#drop")); // The logo is not a log file.
+    assert.equal(await text("#error"),"");
+    console.log("PASS drop anywhere, failed imports, rotated names, UTF-16 and emoji previews");
 
     const line = "2026-09-04T12:31:10Z INFO " + "a".repeat(37) + "\n";
     assert.equal(line.length,64);
@@ -216,7 +276,35 @@ async function test() {
     await visible("#browse");
     await page.evaluate(() => window.finishRead(new TextEncoder().encode("INFO delayed").buffer));
     await visible("#browse");
-    const resources = await page.evaluate(() => performance.getEntriesByType("resource").map(e=>e.name));
+    // Cancelling goes back to a log that was already open.
+    await page.click("#sampleBtn"); await opened("minecraft.log");
+    await page.fill("#search","chunk"); await page.getByText(/7 matching lines/).waitFor();
+    await file("cancel.log","INFO delayed");
+    await focused("#cancel"); await key("Enter"); await focused("#filename");
+    await page.evaluate(() => window.finishRead(new TextEncoder().encode("INFO delayed").buffer));
+    assert.deepEqual([await text("#filename"),await page.inputValue("#search"),await page.locator(".group").count()],["minecraft.log","chunk",4]);
+
+    // Themes such as Windows High Contrast remove the background colors.
+    await page.emulateMedia({forcedColors:"active"});
+    if (await page.evaluate(() => matchMedia("(forced-colors:active)").matches)) {
+      const style = (sel, name) => page.locator(sel).first().evaluate((el, name) => getComputedStyle(el)[name], name);
+      assert.notEqual(await style("#levels [aria-pressed=true]","backgroundColor"),await style("#levels [aria-pressed=false]","backgroundColor"));
+      await page.locator(".group").first().click();
+      assert.deepEqual([await style(".hit","outlineStyle"),await style(".line:not(.hit)","outlineStyle")],["solid","none"]);
+      await key("Escape");
+    }
+
+    // The page explains itself when its other files are missing, as inside a ZIP, or scripts are off.
+    assert.equal(await page.isVisible("#setup"),false);
+    const alone = await browser.newPage();
+    await alone.setContent(require("node:fs").readFileSync("index.html","utf8"));
+    assert(await alone.isVisible("#setup"));
+    const plain = await browser.newPage({javaScriptEnabled:false});
+    await plain.goto(page.url());
+    assert.deepEqual([await plain.isVisible("noscript"),await plain.isVisible("#setup")],[true,false]);
+    console.log("PASS cancel over an open log, high contrast, missing files and disabled scripts");
+
+    const resources =await page.evaluate(() => performance.getEntriesByType("resource").map(e=>e.name));
     assert(resources.every(url => /^(file|blob):/.test(url)));
     assert.deepEqual(await page.evaluate(()=>window.cspProblems),[]);
     console.log("Resource timing entries", resources.length);

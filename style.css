@@ -1,7 +1,9 @@
 * {box-sizing:border-box}
 :root {color-scheme:dark; --bg:#0b0e17; --line:#2b3041; --card:#141824; --muted:#a6aec3; --gold:#ffb653; --mono:Consolas, "Liberation Mono", monospace}
 body {margin:0; background:var(--bg); color:#f6f6fa; font:16px/1.5 "Segoe UI",system-ui,sans-serif; min-height:100vh;display:flex;flex-direction:column}
-[hidden],.symbols,:empty[role=alert] {display:none!important}
+/* #setup only shows when this file did not load, as when index.html is opened from inside a ZIP. */
+[hidden],.symbols,#setup,:empty[role=alert] {display:none!important}
+noscript {padding:12px;text-align:center;background:#493626;color:#ffe2ae}
 main {flex:1}
 .wrap {width:min(1160px,92%);margin:auto}
 header {border-bottom:1px solid #242737;background:#0e111c}
@@ -58,6 +60,7 @@ textarea,input {border:1px solid #727c93;background:#0c101c;padding:12px;border-
 textarea {margin:12px 0;font:14px/1.5 var(--mono);resize:vertical}
 [role=alert] {color:#ffa9ac;margin:12px auto}
 #error {text-align:center;max-width:90%;margin:-18px auto 28px}
+#welcome[hidden] ~ #error {margin:28px auto -8px}
 #busy {padding:15vh 0;text-align:center}
 #busy button,progress,#more {display:block;margin:20px auto}
 progress {accent-color:var(--gold)}
@@ -150,3 +153,9 @@ input::placeholder,textarea::placeholder {color:var(--muted);opacity:1}
   footer {gap:12px;flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){button {transition:none}}
+/* High contrast themes drop the background colors that mark these states. */
+@media(forced-colors:active){
+  #levels [aria-pressed=true] {forced-color-adjust:none;background:Highlight;border-color:Highlight;color:HighlightText;outline-color:CanvasText;box-shadow:none}
+  .hit {outline:2px solid Highlight;outline-offset:-2px}
+  #drop.drag {border-style:solid}
+}
